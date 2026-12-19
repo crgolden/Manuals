@@ -130,7 +130,7 @@ See [TESTING.md](TESTING.md) for the full testing guide.
 
 ```powershell
 dotnet tool restore
-dotnet build --no-incremental --configuration Release /p:RestoreLockedMode=true -warnaserror
+dotnet build --no-incremental --configuration Release -warnaserror
 dotnet jb inspectcode Manuals.slnx --no-build -e=WARNING --output=inspectcode.sarif
 dotnet test --project Manuals.Tests.Unit --no-build --configuration Release -- --filter-trait "Category=Unit"
 dotnet test --project Manuals.Tests.Integration --no-build --configuration Release -- --filter-trait "Category=Integration"

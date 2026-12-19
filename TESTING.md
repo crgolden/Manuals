@@ -81,8 +81,7 @@ A single xUnit collection fixture (`ICollectionFixture<ManualsWebApplicationFact
 `.github/workflows/main_crgolden-manuals.yml` runs on every push to `main`, every pull request and on demand. The
 build job builds with warnings as errors under a SonarCloud analysis, runs `jb inspectcode` (any result fails), the
 unit tier under coverage, and the integration tier against the self-hosted Redis on database 1, then publishes and
-fails on any open Sonar issue. The integration tier is skipped on a pull request, and the Sonar steps for Dependabot;
-a Dependabot pull request first regenerates its `packages.lock.json` files.
+fails on any open Sonar issue. The integration tier is skipped on a pull request, and the Sonar steps for Dependabot.
 
 ## Local SonarCloud analysis
 
