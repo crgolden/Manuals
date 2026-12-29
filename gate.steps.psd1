@@ -31,7 +31,7 @@
             Inputs = @('*')
             Run    = @('dotnet', 'build', '--no-incremental', '--configuration', 'Release', '-warnaserror')
         }
-        @{ Name = 'Restore local tools'; Run = @('dotnet', 'tool', 'restore'); Inputs = @('dotnet-tools.json'); Always = $true }
+        @{ Name = 'Restore local tools'; Run = @('dotnet', 'tool', 'restore'); Inputs = @('.config/dotnet-tools.json'); Always = $true }
         @{
             Name   = 'ReSharper inspection (jb inspectcode)'
             Needs  = @('Build with dotnet', 'Restore local tools')

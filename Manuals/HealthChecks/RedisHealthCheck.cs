@@ -5,7 +5,15 @@ using StackExchange.Redis;
 
 public sealed class RedisHealthCheck : IHealthCheck
 {
+    internal const string Name = "Redis";
+
+    internal const string Tag = "cache";
+
     internal const int MaxAttempts = 2;
+
+    private const string RedisAnswered = "PONG in";
+
+    private const string Milliseconds = "ms";
 
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(250);
 
@@ -44,5 +52,5 @@ public sealed class RedisHealthCheck : IHealthCheck
     }
 
     internal static string HealthyDescription(double latencyMilliseconds) =>
-        $"PONG in {latencyMilliseconds:F0}ms";
+        $"{RedisAnswered} {latencyMilliseconds:F0}{Milliseconds}";
 }

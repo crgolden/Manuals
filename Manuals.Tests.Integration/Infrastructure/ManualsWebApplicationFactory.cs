@@ -17,11 +17,13 @@ using StackExchange.Redis;
 
 public sealed class ManualsWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    internal static readonly string TestScheme = Generated.LowercaseToken(12);
+    internal static readonly string TestScheme = Generated.NewLettersOnlyToken();
 
     internal static readonly string TestUserId = Generated.NewUserId().ToString();
 
     internal static readonly string TestEmailAddress = Generated.NewEmailAddress();
+
+    private const int NoFurtherTries = 0;
 
     private readonly HttpClient _openAIHttpClient;
 
@@ -90,7 +92,7 @@ public sealed class ManualsWebApplicationFactory : WebApplicationFactory<Program
                 new ResponsesClientOptions
                 {
                     Transport = new HttpClientPipelineTransport(_openAIHttpClient),
-                    RetryPolicy = new ClientRetryPolicy(0),
+                    RetryPolicy = new ClientRetryPolicy(NoFurtherTries),
                 }));
 
             services.AddAuthentication(TestScheme)

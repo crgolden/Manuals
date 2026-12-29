@@ -31,18 +31,40 @@ public sealed class RedisChatsService : IChatsService
 
     private const string AutoTitleEllipsis = "…";
 
+    private const string UserKeyPrefix = "user:";
+
+    private const string ChatKeyPrefix = "chat:";
+
+    private const string ChatsKeySuffix = ":chats";
+
+    private const string MetaKeySuffix = ":meta";
+
+    private const string MessagesKeySuffix = ":messages";
+
+    private const string ChatListCachePrefix = "chats:";
+
+    private const string MessagesCachePrefix = "messages:";
+
+    private static readonly TimeSpan MessagesLocalLifetime = TimeSpan.FromMinutes(5);
+
+    private static readonly TimeSpan MessagesSharedLifetime = TimeSpan.FromMinutes(30);
+
+    private static readonly TimeSpan ChatListLocalLifetime = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan ChatListSharedLifetime = TimeSpan.FromMinutes(5);
+
     private static readonly JsonSerializerOptions RedisJsonOptions = new(JsonSerializerDefaults.Web);
 
     private static readonly HybridCacheEntryOptions MessagesCacheOptions = new()
     {
-        LocalCacheExpiration = TimeSpan.FromMinutes(5),
-        Expiration = TimeSpan.FromMinutes(30)
+        LocalCacheExpiration = MessagesLocalLifetime,
+        Expiration = MessagesSharedLifetime
     };
 
     private static readonly HybridCacheEntryOptions ChatListCacheOptions = new()
     {
-        LocalCacheExpiration = TimeSpan.FromMinutes(1),
-        Expiration = TimeSpan.FromMinutes(5)
+        LocalCacheExpiration = ChatListLocalLifetime,
+        Expiration = ChatListSharedLifetime
     };
 
     private readonly ResponsesClient _responsesClient;
@@ -74,7 +96,7 @@ public sealed class RedisChatsService : IChatsService
             ChatListCacheKey(userId),
             async _ =>
             {
-                using var activity = _telemetry.StartActivity("manuals.chat.list");
+                using var activity = _telemetry.StartActivity(Telemetry.ListChatsActivity);
                 activity?.SetTag(Telemetry.UserIdTag, userId);
                 var members = await _database.SortedSetRangeByRankAsync(ChatsKey(userId), order: Order.Descending);
                 var chats = new List<Chat>(members.Length);
@@ -99,7 +121,7 @@ public sealed class RedisChatsService : IChatsService
 
     public async Task<Chat> GetChatAsync(string userId, Guid chatId, CancellationToken cancellationToken = default)
     {
-        using var activity = _telemetry.StartActivity("manuals.chat.get");
+        using var activity = _telemetry.StartActivity(Telemetry.GetChatActivity);
         activity?.SetTag(Telemetry.ChatIdTag, chatId);
         await VerifyOwnershipAsync(userId, chatId);
         var meta = await _database.HashGetAllAsync(ChatMetaKey(chatId));
@@ -110,7 +132,7 @@ public sealed class RedisChatsService : IChatsService
 
     public async Task<IReadOnlyList<ChatHistoryMessage>> GetChatMessagesAsync(string userId, Guid chatId, CancellationToken cancellationToken = default)
     {
-        using var activity = _telemetry.StartActivity("manuals.chat.get_messages");
+        using var activity = _telemetry.StartActivity(Telemetry.GetMessagesActivity);
         activity?.SetTag(Telemetry.ChatIdTag, chatId);
         await VerifyOwnershipAsync(userId, chatId);
         var messages = await GetChatMessagesInternalAsync(chatId);
@@ -121,7 +143,7 @@ public sealed class RedisChatsService : IChatsService
     public async Task<Chat> CreateChatAsync(string userId, CancellationToken cancellationToken = default)
     {
         var chatId = Guid.NewGuid();
-        using var activity = _telemetry.StartActivity("manuals.chat.create");
+        using var activity = _telemetry.StartActivity(Telemetry.CreateChatActivity);
         activity?.SetTag(Telemetry.ChatIdTag, chatId);
         var createdAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         HashEntry[] meta = [new HashEntry(CreatedAtField, createdAt)];
@@ -133,7 +155,7 @@ public sealed class RedisChatsService : IChatsService
 
     public async Task UpdateChatTitleAsync(string userId, Guid chatId, string title, CancellationToken cancellationToken = default)
     {
-        using var activity = _telemetry.StartActivity("manuals.chat.update_title");
+        using var activity = _telemetry.StartActivity(Telemetry.UpdateTitleActivity);
         activity?.SetTag(Telemetry.ChatIdTag, chatId);
         await VerifyOwnershipAsync(userId, chatId);
         await _database.HashSetAsync(ChatMetaKey(chatId), TitleField, title);
@@ -142,7 +164,7 @@ public sealed class RedisChatsService : IChatsService
 
     public async Task DeleteChatAsync(string userId, Guid chatId, CancellationToken cancellationToken = default)
     {
-        using var activity = _telemetry.StartActivity("manuals.chat.delete");
+        using var activity = _telemetry.StartActivity(Telemetry.DeleteChatActivity);
         activity?.SetTag(Telemetry.ChatIdTag, chatId);
         var key = ChatsKey(userId);
         var score = await _database.SortedSetScoreAsync(key, ChatMember(chatId));
@@ -178,7 +200,7 @@ public sealed class RedisChatsService : IChatsService
             Instructions = _instructions
         };
 
-        using var activity = _telemetry.StartActivity("manuals.openai.complete_chat");
+        using var activity = _telemetry.StartActivity(Telemetry.CompleteChatActivity);
         activity?.SetTag(Telemetry.AiModelTag, _model);
 
         var response = await _responsesClient.CreateResponseAsync(options, cancellationToken);
@@ -206,17 +228,17 @@ public sealed class RedisChatsService : IChatsService
         return StreamChatAsyncCore(userId, chatId, inputText, cancellationToken);
     }
 
-    internal static string ChatsKey(string userId) => $"user:{userId}:chats";
+    internal static string ChatsKey(string userId) => $"{UserKeyPrefix}{userId}{ChatsKeySuffix}";
 
-    internal static string ChatMetaKey(Guid chatId) => $"chat:{chatId:N}:meta";
+    internal static string ChatMetaKey(Guid chatId) => $"{ChatKeyPrefix}{chatId:N}{MetaKeySuffix}";
 
-    internal static string ChatMessagesKey(Guid chatId) => $"chat:{chatId:N}:messages";
+    internal static string ChatMessagesKey(Guid chatId) => $"{ChatKeyPrefix}{chatId:N}{MessagesKeySuffix}";
 
-    internal static string ChatMember(Guid chatId) => chatId.ToString("N");
+    internal static string ChatMember(Guid chatId) => $"{chatId:N}";
 
-    internal static string ChatListCacheKey(string userId) => $"chats:{userId}";
+    internal static string ChatListCacheKey(string userId) => $"{ChatListCachePrefix}{userId}";
 
-    internal static string ChatMessagesCacheKey(Guid chatId) => $"messages:{chatId:N}";
+    internal static string ChatMessagesCacheKey(Guid chatId) => $"{MessagesCachePrefix}{chatId:N}";
 
     private static double Score() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -257,7 +279,7 @@ public sealed class RedisChatsService : IChatsService
             StreamingEnabled = true
         };
 
-        using var activity = _telemetry.StartActivity("manuals.openai.stream_chat");
+        using var activity = _telemetry.StartActivity(Telemetry.StreamChatActivity);
         activity?.SetTag(Telemetry.AiModelTag, _model);
 
         var accumulated = new StringBuilder();
@@ -305,7 +327,7 @@ public sealed class RedisChatsService : IChatsService
 
     private async Task VerifyOwnershipAsync(string userId, Guid chatId)
     {
-        using var activity = _telemetry.StartActivity("manuals.chat.verify_ownership");
+        using var activity = _telemetry.StartActivity(Telemetry.VerifyOwnershipActivity);
         activity?.SetTag(Telemetry.ChatIdTag, chatId);
         activity?.SetTag(Telemetry.UserIdTag, userId);
         var score = await _database.SortedSetScoreAsync(ChatsKey(userId), ChatMember(chatId));

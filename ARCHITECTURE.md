@@ -18,7 +18,7 @@ stored and returned whole or streamed as server-sent events. HybridCache sits in
 | `Manuals/AuthorizationPolicies.cs`, `OpenAISettingKeys.cs`, `RedisSettingKeys.cs`, `Extensions` | policy and setting names, `GetRequired<T>` |
 | `Manuals.Tests.Unit`, `Manuals.Tests.Integration` | the two test tiers ([TESTING.md](TESTING.md)) |
 | `.github/workflows/main_crgolden-manuals.yml` | build, inspect, test, analyze and deploy |
-| `NuGet.Config`, `dotnet-tools.json`, `global.json`, `coverage.settings.xml` | package sources (the `Shared` package from GitHub Packages), pinned tools, the SDK, integration coverage settings |
+| `NuGet.Config`, `.config/dotnet-tools.json`, `global.json`, `coverage.settings.xml` | package sources (the `Shared` package from GitHub Packages), pinned tools, the SDK, integration coverage settings |
 | `gate.ps1`, `gate.steps.psd1`, `scripts/gate/` | the maintainers' local gate: its entry point, its step list and the script that holds Redis open around the integration tier (README.md, "Gate") |
 
 ## Invariants
@@ -48,5 +48,6 @@ stored and returned whole or streamed as server-sent events. HybridCache sits in
 - **The OpenAI output budget must fit the model**: a reasoning model spends `OpenAIMaxOutputTokenCount` on hidden
   reasoning before any visible output, and too small a budget surfaces as "OpenAI returned no output".
 - **Telemetry** is production-only: OpenTelemetry traces and metrics over OTLP, with a span per chat operation and
-  OpenAI call, and Serilog to an Elasticsearch data stream.
+  OpenAI call, and Serilog to an Elasticsearch data stream. `CallerTrace` names the user, client and token on each
+  request's span before authorization, so a refused request can be traced to its caller.
 - **Warnings are errors**, and CI also fails on any `jb inspectcode` result and any open SonarCloud issue.

@@ -5,6 +5,8 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 internal sealed class IntegrationAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
@@ -20,9 +22,9 @@ internal sealed class IntegrationAuthHandler : AuthenticationHandler<Authenticat
     {
         var claims = new[]
         {
-            new Claim(AuthorizationPolicies.SubjectClaimType, ManualsWebApplicationFactory.TestUserId),
-            new Claim(AuthorizationPolicies.EmailClaimType, ManualsWebApplicationFactory.TestEmailAddress),
-            new Claim(AuthorizationPolicies.ScopeClaimType, AuthorizationPolicies.ManualsScope),
+            new Claim(JwtRegisteredClaimNames.Sub, ManualsWebApplicationFactory.TestUserId),
+            new Claim(JwtRegisteredClaimNames.Email, ManualsWebApplicationFactory.TestEmailAddress),
+            new Claim(OpenIdConnectParameterNames.Scope, AuthorizationPolicies.ManualsScope),
         };
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);

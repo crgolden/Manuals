@@ -91,7 +91,7 @@ standalone `sonar-scanner` CLI indexes C# files but publishes no issues, replaci
 empty one. Run from the repo root, in this order: `begin`, the build, coverage, `end`. The `begin` arguments are
 the ones `.github/workflows/main_crgolden-manuals.yml` passes, and must stay identical to them. `end` needs a Java
 17 or later runtime in `JAVA_HOME`, process scope only; the `jre` folder of a SonarScanner CLI install is one.
-Unit coverage is OpenCover (branch-bearing, via `coverlet.console` pinned in `dotnet-tools.json`); integration
+Unit coverage is OpenCover (branch-bearing, via `coverlet.console` pinned in `.config/dotnet-tools.json`); integration
 coverage stays VS Coverage XML. SonarCloud unions both.
 
 ```powershell

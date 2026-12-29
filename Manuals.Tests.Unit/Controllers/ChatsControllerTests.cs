@@ -8,14 +8,17 @@ using Manuals.Models;
 using Manuals.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Moq;
 
 [Trait("Category", "Unit")]
 public sealed class ChatsControllerTests
 {
+    private const long StartOfBody = 0;
+
     private static readonly string TestUserId = Generated.NewUserId().ToString();
     private static readonly Guid TestChatId = Guid.NewGuid();
-    private static readonly Guid MissingChatId = Guid.Empty;
+    private static readonly Guid MissingChatId = Guid.NewGuid();
 
     private readonly Mock<IChatsService> _chatsServiceMock = new();
     private readonly ChatsController _controller;
@@ -325,7 +328,7 @@ public sealed class ChatsControllerTests
         var responseBody = new MemoryStream();
         var httpContext = new DefaultHttpContext();
         httpContext.Response.Body = responseBody;
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AuthorizationPolicies.SubjectClaimType, TestUserId)]));
+        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, TestUserId)]));
         _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var input = Generated.NewMessageText();
@@ -339,7 +342,7 @@ public sealed class ChatsControllerTests
 
         // Assert
         Assert.Equal(MediaTypeNames.Text.EventStream, _controller.HttpContext.Response.ContentType);
-        responseBody.Seek(0, SeekOrigin.Begin);
+        responseBody.Seek(StartOfBody, SeekOrigin.Begin);
         var body = await new StreamReader(responseBody).ReadToEndAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(delta, body, StringComparison.Ordinal);
         Assert.Contains(ChatsController.SseDoneToken, body, StringComparison.Ordinal);
@@ -352,7 +355,7 @@ public sealed class ChatsControllerTests
         var responseBody = new MemoryStream();
         var httpContext = new DefaultHttpContext();
         httpContext.Response.Body = responseBody;
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AuthorizationPolicies.SubjectClaimType, TestUserId)]));
+        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, TestUserId)]));
         _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var input = Generated.NewMessageText();
@@ -365,7 +368,7 @@ public sealed class ChatsControllerTests
         await _controller.PostMessageStreamAsync(TestChatId, new ChatRequest(input), TestContext.Current.CancellationToken);
 
         // Assert
-        responseBody.Seek(0, SeekOrigin.Begin);
+        responseBody.Seek(StartOfBody, SeekOrigin.Begin);
         var body = await new StreamReader(responseBody).ReadToEndAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(ChatsController.SseDeltaEvent(delta), body, StringComparison.Ordinal);
         Assert.EndsWith(ChatsController.SseDoneEvent, body, StringComparison.Ordinal);
@@ -378,7 +381,7 @@ public sealed class ChatsControllerTests
         var responseBody = new MemoryStream();
         var httpContext = new DefaultHttpContext();
         httpContext.Response.Body = responseBody;
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AuthorizationPolicies.SubjectClaimType, TestUserId)]));
+        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, TestUserId)]));
         _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var input = Generated.NewMessageText();
@@ -416,7 +419,7 @@ public sealed class ChatsControllerTests
 
     private static ControllerContext CreateContextWithUser()
     {
-        var identity = new ClaimsIdentity([new Claim(AuthorizationPolicies.SubjectClaimType, TestUserId)]);
+        var identity = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, TestUserId)]);
         var user = new ClaimsPrincipal(identity);
         return new ControllerContext { HttpContext = new DefaultHttpContext { User = user } };
     }

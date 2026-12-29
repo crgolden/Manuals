@@ -256,7 +256,7 @@ dotnet_diagnostic.sa1600.severity = none
 dotnet_diagnostic.sa1602.severity = none
 dotnet_diagnostic.sa1633.severity = none
 
-# XML doc is not used in this codebase (AGENTS/COMMENTS.md) — disable the full SA16xx doc-completeness family
+# XML doc is not used in this codebase — disable the full SA16xx doc-completeness family
 # rather than let it fire on doc-comment fragments/partial doc left by removal.
 dotnet_diagnostic.sa1601.severity = none
 dotnet_diagnostic.sa1603.severity = none
@@ -299,7 +299,7 @@ dotnet_diagnostic.CA1307.severity = warning
 dotnet_diagnostic.CA1309.severity = warning
 dotnet_diagnostic.CA1310.severity = warning
 dotnet_diagnostic.CA1862.severity = warning
-dotnet_diagnostic.CA1308.severity = none  # AGENTS/OBSERVABILITY.md fixes deployment.environment as a lowercase wire value
+dotnet_diagnostic.CA1308.severity = none  # the OpenTelemetry deployment.environment attribute is a lowercase wire value
 
 dotnet_diagnostic.S101.severity = warning
 dotnet_diagnostic.S107.severity = warning

@@ -1,42 +1,58 @@
+$script:failureExitCode = 1
+$script:noCommandMessage = 'Use-IntegrationRedis.ps1 was given no command to run'
+$script:hostWithoutPortMessage = 'RedisHost is set in the environment without RedisPort'
+$script:wslExecutable = 'wsl.exe'
+$script:wslKeepAliveArguments = '--exec sleep infinity'
+$script:hiddenWindowStyle = 'Hidden'
+$script:developmentSettingsPath = 'Manuals\appsettings.Development.json'
+$script:redisWaitSeconds = 60
+$script:connectAttemptMilliseconds = 1000
+$script:retryPauseSeconds = 1
+$script:wslExitedFormat = 'WSL could not be started (wsl.exe exit {0}), and the integration tier needs its Redis'
+$script:environmentRedisSilentFormat = 'nothing accepted a connection on {0}:{1} (RedisHost from the environment) within {2} seconds'
+$script:wslRedisSilentFormat = 'WSL is running but nothing accepted a connection on {0}:{1} within {2} seconds'
+$script:commandNameIndex = 0
+$script:commandArgumentsSkip = 1
+
 [string[]]$Command = @($args)
 if (-not $Command.Count) {
-    Write-Host 'Use-IntegrationRedis.ps1 was given no command to run'
-    exit 1
+    Write-Host $script:noCommandMessage
+    exit $script:failureExitCode
 }
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $fromEnvironment = -not [string]::IsNullOrWhiteSpace($env:RedisHost)
 if ($fromEnvironment -and [string]::IsNullOrWhiteSpace($env:RedisPort)) {
-    Write-Host 'RedisHost is set in the environment without RedisPort'
-    exit 1
+    Write-Host $script:hostWithoutPortMessage
+    exit $script:failureExitCode
 }
 $session = $null
 if (-not $fromEnvironment) {
-    $sessionStart = [Diagnostics.ProcessStartInfo]::new('wsl.exe', '--exec sleep infinity')
+    $sessionStart = [Diagnostics.ProcessStartInfo]::new($script:wslExecutable, $script:wslKeepAliveArguments)
     $sessionStart.UseShellExecute = $true
-    $sessionStart.WindowStyle = 'Hidden'
+    $sessionStart.WindowStyle = $script:hiddenWindowStyle
     $session = [Diagnostics.Process]::Start($sessionStart)
 }
 try {
-    $settings = Get-Content -Raw (Join-Path $repo 'Manuals\appsettings.Development.json') | ConvertFrom-Json
+    $settings = Get-Content -Raw (Join-Path $repo $script:developmentSettingsPath) | ConvertFrom-Json
     $redisHost = if ($fromEnvironment) { $env:RedisHost } else { $settings.RedisHost }
     $redisPort = if ($fromEnvironment) { $env:RedisPort } else { $settings.RedisPort }
     $available = $false
-    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(60)
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds($script:redisWaitSeconds)
     while (-not $available -and -not ($session -and $session.HasExited) -and [DateTimeOffset]::UtcNow -lt $deadline) {
         $client = [Net.Sockets.TcpClient]::new()
-        try { $available = $client.ConnectAsync($redisHost, [int]$redisPort).Wait(1000) }
-        catch [AggregateException] { Start-Sleep -Seconds 1 }
+        try { $available = $client.ConnectAsync($redisHost, [int]$redisPort).Wait($script:connectAttemptMilliseconds) }
+        catch [AggregateException] { Start-Sleep -Seconds $script:retryPauseSeconds }
         finally { $client.Dispose() }
     }
     if (-not $available) {
-        if ($session -and $session.HasExited) { Write-Host "WSL could not be started (wsl.exe exit $($session.ExitCode)), and the integration tier needs its Redis" }
-        elseif ($fromEnvironment) { Write-Host "nothing accepted a connection on ${redisHost}:$redisPort (RedisHost from the environment) within 60 seconds" }
-        else { Write-Host "WSL is running but nothing accepted a connection on ${redisHost}:$redisPort within 60 seconds" }
-        exit 1
+        if ($session -and $session.HasExited) { Write-Host ($script:wslExitedFormat -f $session.ExitCode) }
+        elseif ($fromEnvironment) { Write-Host ($script:environmentRedisSilentFormat -f $redisHost, $redisPort, $script:redisWaitSeconds) }
+        else { Write-Host ($script:wslRedisSilentFormat -f $redisHost, $redisPort, $script:redisWaitSeconds) }
+        exit $script:failureExitCode
     }
     Set-Location -LiteralPath $repo
     $global:LASTEXITCODE = $null
-    & $Command[0] @($Command | Select-Object -Skip 1)
+    & $Command[$script:commandNameIndex] @($Command | Select-Object -Skip $script:commandArgumentsSkip)
     $commandExit = $global:LASTEXITCODE
 }
 finally {
@@ -45,5 +61,5 @@ finally {
         $session.Dispose()
     }
 }
-if ($null -eq $commandExit) { exit 1 }
+if ($null -eq $commandExit) { exit $script:failureExitCode }
 exit $commandExit

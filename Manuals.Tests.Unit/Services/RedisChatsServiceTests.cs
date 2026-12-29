@@ -17,6 +17,10 @@ public sealed class RedisChatsServiceTests : IDisposable
 {
     private const long UnparseableCreatedAt = 0L;
 
+    private const long FirstEntry = 0;
+
+    private const long LastEntry = -1;
+
     private static readonly string TestEmail = Generated.NewEmailAddress();
     private static readonly Guid TestChatId = Guid.NewGuid();
     private static readonly Guid NewestChatId = Guid.NewGuid();
@@ -105,7 +109,7 @@ public sealed class RedisChatsServiceTests : IDisposable
     {
         // Arrange
         _databaseMock
-            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, 0, -1, Order.Descending, CommandFlags.None))
+            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, FirstEntry, LastEntry, Order.Descending, CommandFlags.None))
             .ReturnsAsync([RedisChatsService.ChatMember(NewestChatId), RedisChatsService.ChatMember(OldestChatId)]);
 
         var newestTitle = Generated.NewChatTitle();
@@ -140,7 +144,7 @@ public sealed class RedisChatsServiceTests : IDisposable
     {
         // Arrange
         _databaseMock
-            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, 0, -1, Order.Descending, CommandFlags.None))
+            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, FirstEntry, LastEntry, Order.Descending, CommandFlags.None))
             .ReturnsAsync([]);
 
         // Act
@@ -154,7 +158,7 @@ public sealed class RedisChatsServiceTests : IDisposable
     {
         // Arrange
         _databaseMock
-            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, 0, -1, Order.Descending, CommandFlags.None))
+            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, FirstEntry, LastEntry, Order.Descending, CommandFlags.None))
             .ReturnsAsync([RedisChatsService.ChatMember(UntitledChatId)]);
 
         _databaseMock
@@ -208,7 +212,7 @@ public sealed class RedisChatsServiceTests : IDisposable
         var msg1 = JsonSerializer.Serialize(new ChatHistoryMessage(RedisChatsService.UserRole, userText), WebJsonOptions);
         var msg2 = JsonSerializer.Serialize(new ChatHistoryMessage(RedisChatsService.AssistantRole, assistantText), WebJsonOptions);
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([(RedisValue)msg1, (RedisValue)msg2]);
 
         // Act
@@ -291,7 +295,7 @@ public sealed class RedisChatsServiceTests : IDisposable
     {
         // Arrange
         _databaseMock
-            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, 0, -1, Order.Descending, CommandFlags.None))
+            .Setup(d => d.SortedSetRangeByRankAsync(ChatsKey, FirstEntry, LastEntry, Order.Descending, CommandFlags.None))
             .ReturnsAsync([Generated.NewNonGuidSortedSetMember(), RedisChatsService.ChatMember(NewestChatId)]);
         _databaseMock
             .Setup(d => d.HashGetAllAsync(RedisChatsService.ChatMetaKey(NewestChatId), CommandFlags.None))
@@ -354,7 +358,7 @@ public sealed class RedisChatsServiceTests : IDisposable
         var valid = JsonSerializer.Serialize(new ChatHistoryMessage(RedisChatsService.UserRole, validText), WebJsonOptions);
         var deserializesToNull = JsonSerializer.Serialize<ChatHistoryMessage?>(null, WebJsonOptions);
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([(RedisValue)valid, (RedisValue)deserializesToNull]);
 
         // Act
@@ -387,7 +391,7 @@ public sealed class RedisChatsServiceTests : IDisposable
         var assistantMsg = JsonSerializer.Serialize(
             new ChatHistoryMessage(RedisChatsService.AssistantRole, Generated.NewMessageText()), WebJsonOptions);
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([(RedisValue)userMsg, (RedisValue)assistantMsg]);
         var openAi = new Mock<ResponsesClient>(MockBehavior.Strict);
         openAi
@@ -444,7 +448,7 @@ public sealed class RedisChatsServiceTests : IDisposable
             .Setup(d => d.SortedSetScoreAsync(ChatsKey, RedisChatsService.ChatMember(TestChatId), CommandFlags.None))
             .ReturnsAsync(Generated.NewSortedSetScore());
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([]);
         _databaseMock
             .Setup(d => d.ListRightPushAsync(RedisChatsService.ChatMessagesKey(TestChatId), It.IsAny<RedisValue[]>(), It.IsAny<When>(), CommandFlags.None))
@@ -491,7 +495,7 @@ public sealed class RedisChatsServiceTests : IDisposable
             .Setup(d => d.SortedSetScoreAsync(ChatsKey, RedisChatsService.ChatMember(TestChatId), CommandFlags.None))
             .ReturnsAsync(Generated.NewSortedSetScore());
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([]);
 
         var openAi = new Mock<ResponsesClient>(MockBehavior.Strict);
@@ -516,7 +520,7 @@ public sealed class RedisChatsServiceTests : IDisposable
             .Setup(d => d.SortedSetScoreAsync(ChatsKey, RedisChatsService.ChatMember(TestChatId), CommandFlags.None))
             .ReturnsAsync(Generated.NewSortedSetScore());
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([]);
         _databaseMock
             .Setup(d => d.ListRightPushAsync(RedisChatsService.ChatMessagesKey(TestChatId), It.IsAny<RedisValue[]>(), It.IsAny<When>(), CommandFlags.None))
@@ -564,7 +568,7 @@ public sealed class RedisChatsServiceTests : IDisposable
             .Setup(d => d.SortedSetScoreAsync(ChatsKey, RedisChatsService.ChatMember(TestChatId), CommandFlags.None))
             .ReturnsAsync(Generated.NewSortedSetScore());
         _databaseMock
-            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), 0, -1, CommandFlags.None))
+            .Setup(d => d.ListRangeAsync(RedisChatsService.ChatMessagesKey(TestChatId), FirstEntry, LastEntry, CommandFlags.None))
             .ReturnsAsync([]);
 
         var openAi = new Mock<ResponsesClient>(MockBehavior.Strict);

@@ -7,14 +7,19 @@ using Manuals.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
 using static System.Net.Mime.MediaTypeNames.Text;
 using static Microsoft.AspNetCore.Http.StatusCodes;
 
 [ApiController]
-[Route("[controller]")]
+[Route(ChatsController.RouteTemplate)]
 [Authorize(nameof(Manuals))]
 public sealed class ChatsController : ControllerBase
 {
+    internal const string RouteTemplate = "[controller]";
+
+    internal const string MergePatchContentType = "application/merge-patch+json";
+
     internal const string SseDoneToken = "[DONE]";
 
     internal const string SseDataPrefix = "data: ";
@@ -22,6 +27,16 @@ public sealed class ChatsController : ControllerBase
     internal const string SseEventTerminator = "\n\n";
 
     internal const string SseDoneEvent = $"{SseDataPrefix}{SseDoneToken}{SseEventTerminator}";
+
+    private const string ChatTemplate = "{chatId:guid}";
+
+    private const string MessagesTemplate = ChatTemplate + "/messages";
+
+    private const string StreamTemplate = MessagesTemplate + "/stream";
+
+    private const string TitleRequired = "Title is required.";
+
+    private const string InputRequired = "Input is required.";
 
     private readonly IChatsService _chatsService;
 
@@ -31,8 +46,8 @@ public sealed class ChatsController : ControllerBase
     }
 
     private string UserId =>
-        User.FindFirstValue(AuthorizationPolicies.SubjectClaimType)
-            ?? throw new InvalidOperationException($"Missing '{AuthorizationPolicies.SubjectClaimType}' claim.");
+        User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+            ?? throw new InvalidOperationException($"Missing '{JwtRegisteredClaimNames.Sub}' claim.");
 
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<Chat>>(Status200OK)]
@@ -42,7 +57,7 @@ public sealed class ChatsController : ControllerBase
         return Ok(chats);
     }
 
-    [HttpGet("{chatId:guid}")]
+    [HttpGet(ChatTemplate)]
     [ProducesResponseType<Chat>(Status200OK)]
     [ProducesResponseType(Status404NotFound)]
     public async Task<IActionResult> GetChatAsync(Guid chatId, CancellationToken cancellationToken)
@@ -58,7 +73,7 @@ public sealed class ChatsController : ControllerBase
         }
     }
 
-    [HttpGet("{chatId:guid}/messages")]
+    [HttpGet(MessagesTemplate)]
     [ProducesResponseType<IReadOnlyList<ChatHistoryMessage>>(Status200OK)]
     [ProducesResponseType(Status404NotFound)]
     public async Task<IActionResult> GetChatMessagesAsync(Guid chatId, CancellationToken cancellationToken)
@@ -82,8 +97,8 @@ public sealed class ChatsController : ControllerBase
         return CreatedAtAction(nameof(GetChatAsync), new { chatId = chat.ChatId }, chat);
     }
 
-    [HttpPatch("{chatId:guid}")]
-    [Consumes("application/merge-patch+json")]
+    [HttpPatch(ChatTemplate)]
+    [Consumes(MergePatchContentType)]
     [ProducesResponseType(Status204NoContent)]
     [ProducesResponseType(Status400BadRequest)]
     [ProducesResponseType(Status404NotFound)]
@@ -91,7 +106,7 @@ public sealed class ChatsController : ControllerBase
     {
         if (IsNullOrWhiteSpace(patch.Title))
         {
-            ModelState.AddModelError(nameof(patch.Title), "Title is required.");
+            ModelState.AddModelError(nameof(patch.Title), TitleRequired);
             return BadRequest(ModelState);
         }
 
@@ -106,7 +121,7 @@ public sealed class ChatsController : ControllerBase
         }
     }
 
-    [HttpDelete("{chatId:guid}")]
+    [HttpDelete(ChatTemplate)]
     [ProducesResponseType(Status204NoContent)]
     [ProducesResponseType(Status404NotFound)]
     public async Task<IActionResult> DeleteChatAsync(Guid chatId, CancellationToken cancellationToken)
@@ -122,7 +137,7 @@ public sealed class ChatsController : ControllerBase
         }
     }
 
-    [HttpPost("{chatId:guid}/messages")]
+    [HttpPost(MessagesTemplate)]
     [ProducesResponseType<ChatResponse>(Status200OK)]
     [ProducesResponseType(Status400BadRequest)]
     [ProducesResponseType(Status404NotFound)]
@@ -130,7 +145,7 @@ public sealed class ChatsController : ControllerBase
     {
         if (IsNullOrWhiteSpace(request.Input))
         {
-            ModelState.AddModelError(nameof(request.Input), "Input is required.");
+            ModelState.AddModelError(nameof(request.Input), InputRequired);
             return BadRequest(ModelState);
         }
 
@@ -145,7 +160,7 @@ public sealed class ChatsController : ControllerBase
         }
     }
 
-    [HttpPost("{chatId:guid}/messages/stream")]
+    [HttpPost(StreamTemplate)]
     [Produces(EventStream)]
     [ProducesResponseType(Status400BadRequest)]
     [ProducesResponseType(Status404NotFound)]
